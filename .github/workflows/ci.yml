@@ -1,0 +1,34 @@
+name: Verity Prism CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax check
+        run: |
+          node --check server.js
+          node --check public/app.js
+
+      - name: Smoke test API endpoints
+        run: |
+          node server.js &
+          SERVER_PID=$!
+          sleep 1
+          curl -sf http://127.0.0.1:3456/api/health
+          curl -sf http://127.0.0.1:3456/api/metrics
+          kill $SERVER_PID
+
+      - name: Validate Docker build
+        run: docker build -t verity-prism:ci .

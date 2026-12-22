@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verity Prism — Live Multi-Channel Fake News & Relevance Observatory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <div class="ambient-glow glow-cyan" aria-hidden="true"></div>
+  <div class="ambient-glow glow-emerald" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="prism-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <polygon points="16,3 29,26 3,26" stroke="url(#prismGrad)" stroke-width="1.8" fill="rgba(56,189,248,0.08)" />
+          <line x1="16" y1="3" x2="16" y2="26" stroke="rgba(245,242,235,0.28)" stroke-width="1" />
+          <line x1="9" y1="16" x2="27" y2="20" stroke="#10B981" stroke-width="1.2" stroke-opacity="0.8" />
+          <line x1="9" y1="16" x2="25" y2="25" stroke="#38BDF8" stroke-width="1.2" stroke-opacity="0.8" />
+          <defs>
+            <linearGradient id="prismGrad" x1="3" y1="3" x2="29" y2="26" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38BDF8" />
+              <stop offset="55%" stop-color="#F5F2EB" />
+              <stop offset="100%" stop-color="#10B981" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <span class="brand-name">VERITY PRISM</span>
+        <span class="brand-tag">Cross-Channel Verification Observatory</span>
+      </div>
+    </div>
+
+    <nav class="nav-actions" aria-label="Primary actions">
+      <button id="btnNvidia" class="btn-nvidia" type="button" title="Configure NVIDIA NIM AI Verification">
+        <span class="nv-dot" id="nvDot"></span>
+        <span id="nvStatusLabel">NVIDIA AI: SETUP</span>
+      </button>
+      <button id="btnHistory" class="btn-ghost" type="button">
+        <span>Scan Archive</span>
+        <span id="historyCount" class="pill-count">0</span>
+      </button>
+      <button id="btnExportPdf" class="btn-ghost" type="button" disabled title="Print or save forensic report as PDF">
+        <span>Export PDF</span>
+      </button>
+      <button id="btnExport" class="btn-ghost" type="button" disabled title="Download raw JSON report">
+        <span>JSON</span>
+      </button>
+      <div class="engine-status" id="engineStatus" title="Verification server status">
+        <span class="status-dot"></span>
+        <span>ENGINE READY</span>
+      </div>
+    </nav>
+  </header>
+
+  <main class="shell">
+    <!-- Hero & Command Deck -->
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">REAL-TIME MULTI-CHANNEL TRUTH TRIANGULATION</p>
+        <h1 class="hero-title">
+          Dissect any claim.<br />
+          <em>Triangulate the cloud.</em>
+        </h1>
+        <p class="hero-subtitle">
+          Paste a headline, viral rumor, article excerpt, or URL. Verity Prism interrogates live news wires,
+          encyclopedia records, and community channels simultaneously—scoring credibility, measuring exact
+          source relevance, and exposing manipulative language.
+        </p>
+      </div>
+
+      <form id="verifyForm" class="scanner-deck" novalidate>
+        <div class="scanner-header">
+          <span class="mono-label">CLAIM / HEADLINE / URL INPUT</span>
+          <span class="char-counter" id="charCounter">0 chars</span>
+        </div>
+
+        <textarea
+          id="claimInput"
+          class="claim-textarea"
+          rows="3"
+          placeholder="Paste a breaking news headline, forwarded message, paragraph, or https:// article URL to verify..."
+          required
+        ></textarea>
+
+        <div class="channel-bar">
+          <div class="channel-bar-label mono-label">CLOUD CHANNELS</div>
+          <div class="channel-pills" id="channelPills">
+            <label class="channel-pill active">
+              <input type="checkbox" value="google_news" checked />
+              <span class="ch-dot"></span>
+              Google News Wire
+            </label>
+            <label class="channel-pill active">
+              <input type="checkbox" value="bing_news" checked />
+              <span class="ch-dot"></span>
+              Bing News Cloud
+            </label>
+            <label class="channel-pill" title="Optional: may be rate-limited by Wikimedia on some networks">
+              <input type="checkbox" value="wikipedia" />
+              <span class="ch-dot"></span>
+              Wikipedia (opt)
+            </label>
+            <label class="channel-pill active">
+              <input type="checkbox" value="hacker_news" checked />
+              <span class="ch-dot"></span>
+              Hacker News
+            </label>
+            <label class="channel-pill active">
+              <input type="checkbox" value="duckduckgo" checked />
+              <span class="ch-dot"></span>
+              DuckDuckGo Cloud
+            </label>
+          </div>
+        </div>
+
+        <div class="scanner-footer">
+          <div class="probes">
+            <span class="mono-label probes-label">PROBES:</span>
+            <button type="button" class="probe-chip" data-probe="NASA Artemis mission prepares astronauts for lunar orbit test flight">NASA Artemis</button>
+            <button type="button" class="probe-chip" data-probe="SHOCKING!! Secret miracle coffee cure guaranteed to erase all diabetes in 24 hours — doctors don't want you to know! Share before it's deleted!">Miracle Cure Hoax</button>
+            <button type="button" class="probe-chip" data-probe="OpenAI and major AI labs announce new safety evaluations and model benchmarks">AI Safety News</button>
+            <button type="button" class="probe-chip" data-probe="Federal Reserve holds interest rates steady amid inflation data review">Fed Rates Claim</button>
+          </div>
+
+          <button id="btnScan" class="btn-primary" type="submit">
+            <span class="btn-scan-label">Run Verification Scan</span>
+            <span class="btn-scan-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div id="formError" class="form-error" hidden></div>
+      </form>
+    </section>
+
+    <!-- Live Channel Telemetry Strip -->
+    <section id="telemetryStrip" class="telemetry-strip" hidden>
+      <div class="telemetry-head">
+        <span class="mono-label" id="telemetryTitle">TRIANGULATING CLOUD CHANNELS</span>
+        <span class="mono-label" id="telemetryMeta">0 ms</span>
+      </div>
+      <div id="telemetryGrid" class="telemetry-grid"></div>
+    </section>
+
+    <!-- Empty / Welcome Observatory Capabilities -->
+    <section id="emptyState" class="capabilities-grid">
+      <article class="cap-card">
+        <div class="cap-index">01</div>
+        <h3>Multi-Channel Triangulation</h3>
+        <p>Queries wire news, indexed web news, encyclopedia records, and social chatter in parallel to detect real corroboration vs. isolated noise.</p>
+      </article>
+      <article class="cap-card">
+        <div class="cap-index">02</div>
+        <h3>Relevance Scoring Engine</h3>
+        <p>Ranks every discovered article with token overlap, entity matching, and bigram alignment—showing exactly <em>how relevant</em> each source is to your claim.</p>
+      </article>
+      <article class="cap-card">
+        <div class="cap-index">03</div>
+        <h3>Manipulation X-Ray</h3>
+        <p>Dissects your text inline to flag sensationalism, conspiracy framing, urgency hooks, absolutist claims, and vague anonymous attribution.</p>
+      </article>
+      <article class="cap-card">
+        <div class="cap-index">04</div>
+        <h3>Interactive Constellation</h3>
+        <p>Visualizes the live network connecting your claim to independent cloud sources—color-coded by stance so consensus pops at a glance.</p>
+      </article>
+    </section>
+
+    <!-- Results Observatory -->
+    <section id="resultsSection" class="results-section" hidden>
+      <!-- Top Grid: Verdict + Interactive Constellation -->
+      <div class="observatory-grid">
+        <!-- Left: Verdict & 5-Axis Radar -->
+        <article class="panel verdict-panel">
+          <div class="panel-header">
+            <div>
+              <span class="mono-label">VERITY ASSESSMENT</span>
+              <span id="engineUsedBadge" class="engine-used-badge">HEURISTIC MODE</span>
+            </div>
+            <span id="scanTimestamp" class="mono-muted">—</span>
+          </div>
+
+          <div class="score-hero">
+            <div class="score-ring-wrap">
+              <svg class="score-ring" viewBox="0 0 160 160">
+                <circle class="ring-track" cx="80" cy="80" r="68" />
+                <circle id="scoreArc" class="ring-fill" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="427.26" />
+              </svg>
+              <div class="score-center">
+                <span id="verityScoreValue" class="score-number">0</span>
+                <span class="score-unit">/ 100</span>
+              </div>
+            </div>
+            <div class="verdict-copy">
+              <span id="verdictBadge" class="verdict-badge">ANALYZING</span>
+              <p id="verdictSummary" class="verdict-summary"></p>
+              <div class="verdict-stats">
+                <div class="mini-stat"><span id="statCorroborates" class="mini-val text-emerald">0</span><span class="mini-lbl">Corroborates</span></div>
+                <div class="mini-stat"><span id="statDisputes" class="mini-val text-crimson">0</span><span class="mini-lbl">Disputes</span></div>
+                <div class="mini-stat"><span id="statContext" class="mini-val text-cyan">0</span><span class="mini-lbl">Context</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="radar-section">
+            <div class="radar-wrap">
+              <svg id="radarSvg" viewBox="0 0 280 250" aria-label="Five-axis forensic radar chart"></svg>
+            </div>
+            <div id="metricBars" class="metric-bars"></div>
+          </div>
+        </article>
+
+        <!-- Right: Interactive Constellation Canvas -->
+        <article class="panel constellation-panel">
+          <div class="panel-header">
+            <div>
+              <span class="mono-label">LIVE TRIANGULATION CONSTELLATION</span>
+              <span class="panel-sub">Click any orbiting node to inspect its evidence</span>
+            </div>
+            <div class="constellation-legend">
+              <span><i class="dot-emerald"></i>Corroborates</span>
+              <span><i class="dot-crimson"></i>Disputes</span>
+              <span><i class="dot-cyan"></i>Context</span>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="constellationCanvas"></canvas>
+            <div id="nodeInspector" class="node-inspector" hidden>
+              <div class="inspector-top">
+                <span id="inspectorStance" class="stance-pill">CONTEXT</span>
+                <button id="closeInspector" type="button" class="icon-close" aria-label="Close inspector">×</button>
+              </div>
+              <h4 id="inspectorTitle"></h4>
+              <p id="inspectorMeta" class="inspector-meta"></p>
+              <p id="inspectorSnippet" class="inspector-snippet"></p>
+              <div class="inspector-footer">
+                <span id="inspectorRel" class="mono-label"></span>
+                <a id="inspectorLink" href="#" target="_blank" rel="noopener noreferrer">Open source ↗</a>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- NVIDIA NIM AI Reasoning Panel -->
+      <article id="aiReasoningPanel" class="panel ai-panel" hidden>
+        <div class="panel-header">
+          <div>
+            <span class="mono-label">NVIDIA NIM — RAG CLAIM-BY-CLAIM VERIFICATION</span>
+            <span id="aiModelMeta" class="panel-sub">Grounded strictly in retrieved live cloud evidence</span>
+          </div>
+          <span id="aiLatencyBadge" class="xray-badge"></span>
+        </div>
+
+        <div id="aiClaimsGrid" class="ai-claims-grid"></div>
+
+        <div id="aiRedFlagsWrap" class="ai-redflags" hidden>
+          <span class="mono-label">AI-DETECTED SPIN &amp; RED FLAGS</span>
+          <ul id="aiRedFlagsList" class="ai-redflags-list"></ul>
+        </div>
+      </article>
+
+      <!-- Linguistic X-Ray & Extracted Signals -->
+      <article class="panel xray-panel">
+        <div class="panel-header">
+          <div>
+            <span class="mono-label">LINGUISTIC MANIPULATION X-RAY</span>
+            <span class="panel-sub">Inline scan of your submitted claim for persuasion, urgency, and attribution signals</span>
+          </div>
+          <div id="xraySummaryBadges" class="xray-badges"></div>
+        </div>
+
+        <div id="xrayText" class="xray-text"></div>
+
+        <div class="signal-strip">
+          <div class="signal-group">
+            <span class="mono-label">EXTRACTED ENTITIES</span>
+            <div id="entitiesChips" class="chip-row"></div>
+          </div>
+          <div class="signal-group">
+            <span class="mono-label">NUMBERS &amp; QUANTITIES</span>
+            <div id="numbersChips" class="chip-row"></div>
+          </div>
+          <div class="signal-group">
+            <span class="mono-label">CLOUD SEARCH QUERY</span>
+            <div id="searchQueryChip" class="query-pill"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Cross-Channel Evidence Ledger -->
+      <article class="panel ledger-panel">
+        <div class="ledger-head">
+          <div>
+            <span class="mono-label">CROSS-CHANNEL EVIDENCE LEDGER</span>
+            <h2 class="ledger-title">Relevant News &amp; Internet Verification Sources</h2>
+          </div>
+          <div class="ledger-controls">
+            <div class="filter-tabs" id="stanceFilters">
+              <button type="button" class="filter-tab active" data-filter="all">All</button>
+              <button type="button" class="filter-tab" data-filter="corroborates">Corroborates</button>
+              <button type="button" class="filter-tab" data-filter="disputes">Disputes</button>
+              <button type="button" class="filter-tab" data-filter="context">Context</button>
+            </div>
+            <select id="sortEvidence" class="sort-select" aria-label="Sort evidence">
+              <option value="relevance">Sort: Highest Relevance</option>
+              <option value="authority">Sort: Highest Authority</option>
+              <option value="recent">Sort: Most Recent</option>
+            </select>
+            <input id="searchEvidence" class="search-input" type="search" placeholder="Filter sources..." />
+          </div>
+        </div>
+
+        <div id="evidenceList" class="evidence-list"></div>
+      </article>
+    </section>
+  </main>
+
+  <!-- NVIDIA NIM Configuration Modal -->
+  <div id="nvidiaModalBackdrop" class="drawer-backdrop" hidden></div>
+  <section id="nvidiaModal" class="modal-card" hidden role="dialog" aria-modal="true" aria-labelledby="nvidiaModalTitle">
+    <div class="drawer-head">
+      <div>
+        <span class="mono-label">AI VERIFICATION ENGINE</span>
+        <h3 id="nvidiaModalTitle">Connect NVIDIA NIM</h3>
+      </div>
+      <button id="btnCloseNvidia" class="icon-close" type="button" aria-label="Close modal">×</button>
+    </div>
+
+    <div class="modal-body">
+      <p class="modal-desc">
+        Enable RAG-grounded semantic fact-checking powered by <strong>NVIDIA NIM</strong> (<code>integrate.api.nvidia.com</code>).
+        Your key is stored only in your browser or passed via the <code>NVIDIA_API_KEY</code> environment variable.
+      </p>
+
+      <label class="toggle-row">
+        <input id="nvEnabledToggle" type="checkbox" checked />
+        <span>Use NVIDIA AI for every verification scan</span>
+      </label>
+
+      <div class="field-group">
+        <label class="mono-label" for="nvApiKeyInput">NVIDIA API KEY</label>
+        <input id="nvApiKeyInput" class="modal-input" type="password" placeholder="nvapi-..." autocomplete="off" />
+        <span id="nvEnvNote" class="field-hint"></span>
+      </div>
+
+      <div class="field-group">
+        <label class="mono-label" for="nvModelSelect">MODEL</label>
+        <select id="nvModelSelect" class="modal-input">
+          <option value="nvidia/nemotron-3.5-lightning-30b-a3b">nvidia/nemotron-3.5-lightning-30b-a3b (Recommended)</option>
+          <option value="nvidia/nemotron-3-ultra-550b-a55b">nvidia/nemotron-3-ultra-550b-a55b (Flagship 550B)</option>
+          <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">nvidia/nemotron-3-nano-omni-30b-a3b-reasoning (Reasoning)</option>
+          <option value="qwen/qwen4-35b-a3b">qwen/qwen4-35b-a3b (Qwen 4)</option>
+          <option value="google/gemma-3-12b-it">google/gemma-3-12b-it (Gemma 3 12B)</option>
+          <option value="moonshotai/kimi-k3.1-pro">moonshotai/kimi-k3.1-pro (Kimi K3.1 Pro)</option>
+          <option value="minimaxai/minimax-m3.1-flash">minimaxai/minimax-m3.1-flash (Fast)</option>
+        </select>
+      </div>
+
+      <div id="nvTestResult" class="nv-test-result" hidden></div>
+
+      <div class="modal-actions">
+        <button id="btnTestNvidia" class="btn-ghost" type="button">Test Connection</button>
+        <button id="btnSaveNvidia" class="btn-primary" type="button">Save Settings</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- History Slide-over Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="historyDrawer" class="history-drawer" hidden aria-label="Scan Archive">
+    <div class="drawer-head">
+      <div>
+        <span class="mono-label">LOCAL STORAGE</span>
+        <h3>Verification Archive</h3>
+      </div>
+      <div class="drawer-head-actions">
+        <button id="btnClearHistory" class="btn-ghost btn-sm" type="button">Clear</button>
+        <button id="btnCloseHistory" class="icon-close" type="button" aria-label="Close drawer">×</button>
+      </div>
+    </div>
+    <div id="historyList" class="history-list"></div>
+  </aside>
+
+  <footer class="footer">
+    <span>VERITY PRISM — Multi-Channel Verification Observatory</span>
+    <span>Results reflect live public channel availability and forensic linguistic heuristics. Always verify critical claims with primary sources.</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verity-prism
+  labels:
+    app: verity-prism
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: verity-prism
+  template:
+    metadata:
+      labels:
+        app: verity-prism
+    spec:
+      containers:
+        - name: verity-prism
+          image: verity-prism:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3456
+          env:
+            - name: PORT
+              value: "3456"
+            - name: NVIDIA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: verity-secrets
+                  key: nvidia-api-key
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3456
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3456
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verity-prism-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: verity-prism
+  ports:
+    - port: 80
+      targetPort: 3456
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: verity-prism-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: verity-prism
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
