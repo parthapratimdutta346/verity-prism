@@ -9,7 +9,7 @@
     sortBy: 'relevance',
     searchQuery: '',
     history: [],
-    nvidia: { enabled: true, apiKey: '', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', envConfigured: false },
+    nvidia: { enabled: true, apiKey: '', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', sessionOnly: false, envConfigured: false },
     selectedNodeId: null,
     hoveredNodeId: null,
     constellationNodes: [],
@@ -78,10 +78,12 @@
     nvidiaModal: document.getElementById('nvidiaModal'),
     btnCloseNvidia: document.getElementById('btnCloseNvidia'),
     nvEnabledToggle: document.getElementById('nvEnabledToggle'),
+    nvSessionOnlyToggle: document.getElementById('nvSessionOnlyToggle'),
     nvApiKeyInput: document.getElementById('nvApiKeyInput'),
     nvEnvNote: document.getElementById('nvEnvNote'),
     nvModelSelect: document.getElementById('nvModelSelect'),
     nvTestResult: document.getElementById('nvTestResult'),
+    btnRemoveNvidia: document.getElementById('btnRemoveNvidia'),
     btnTestNvidia: document.getElementById('btnTestNvidia'),
     btnSaveNvidia: document.getElementById('btnSaveNvidia'),
     drawerBackdrop: document.getElementById('drawerBackdrop'),
@@ -160,11 +162,14 @@
 
   function loadNvidiaConfig() {
     try {
-      const raw = localStorage.getItem(NVIDIA_KEY);
+      const sessionRaw = sessionStorage.getItem(NVIDIA_KEY);
+      const localRaw = localStorage.getItem(NVIDIA_KEY);
+      const raw = sessionRaw || localRaw;
       if (raw) {
         const saved = JSON.parse(raw);
         state.nvidia.enabled = saved.enabled !== false;
         state.nvidia.apiKey = saved.apiKey || '';
+        state.nvidia.sessionOnly = Boolean(sessionRaw) || Boolean(saved.sessionOnly);
         const validModels = Array.from(el.nvModelSelect.options).map((o) => o.value);
         state.nvidia.model = validModels.includes(saved.model)
           ? saved.model
@@ -178,20 +183,42 @@
 
   function saveNvidiaConfig() {
     state.nvidia.enabled = el.nvEnabledToggle.checked;
+    state.nvidia.sessionOnly = el.nvSessionOnlyToggle.checked;
     state.nvidia.apiKey = el.nvApiKeyInput.value.trim();
     state.nvidia.model = el.nvModelSelect.value;
+    const payload = JSON.stringify({
+      enabled: state.nvidia.enabled,
+      apiKey: state.nvidia.apiKey,
+      model: state.nvidia.model,
+      sessionOnly: state.nvidia.sessionOnly,
+    });
     try {
-      localStorage.setItem(
-        NVIDIA_KEY,
-        JSON.stringify({
-          enabled: state.nvidia.enabled,
-          apiKey: state.nvidia.apiKey,
-          model: state.nvidia.model,
-        })
-      );
+      localStorage.removeItem(NVIDIA_KEY);
+      sessionStorage.removeItem(NVIDIA_KEY);
+      if (state.nvidia.sessionOnly) {
+        sessionStorage.setItem(NVIDIA_KEY, payload);
+      } else {
+        localStorage.setItem(NVIDIA_KEY, payload);
+      }
     } catch {
       // Ignore storage errors
     }
+    updateNvidiaPill();
+  }
+
+  function removeNvidiaKey() {
+    state.nvidia.apiKey = '';
+    el.nvApiKeyInput.value = '';
+    try {
+      localStorage.removeItem(NVIDIA_KEY);
+      sessionStorage.removeItem(NVIDIA_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    el.btnRemoveNvidia.hidden = true;
+    el.nvTestResult.hidden = false;
+    el.nvTestResult.className = 'nv-test-result ok';
+    el.nvTestResult.textContent = 'API key removed from this browser.';
     updateNvidiaPill();
   }
 
@@ -1107,8 +1134,10 @@
 
   function openNvidiaModal() {
     el.nvEnabledToggle.checked = state.nvidia.enabled;
+    el.nvSessionOnlyToggle.checked = Boolean(state.nvidia.sessionOnly);
     el.nvApiKeyInput.value = state.nvidia.apiKey;
     el.nvModelSelect.value = state.nvidia.model;
+    el.btnRemoveNvidia.hidden = !state.nvidia.apiKey;
     el.nvEnvNote.textContent = state.nvidia.envConfigured
       ? 'Server env var NVIDIA_API_KEY is detected — leave blank to use it.'
       : 'Get a free developer key at build.nvidia.com';
@@ -1125,6 +1154,12 @@
   el.btnNvidia.addEventListener('click', openNvidiaModal);
   el.btnCloseNvidia.addEventListener('click', closeNvidiaModal);
   el.nvidiaModalBackdrop.addEventListener('click', closeNvidiaModal);
+
+  el.btnRemoveNvidia.addEventListener('click', removeNvidiaKey);
+
+  el.nvApiKeyInput.addEventListener('input', () => {
+    el.btnRemoveNvidia.hidden = !el.nvApiKeyInput.value.trim() && !state.nvidia.apiKey;
+  });
 
   el.btnSaveNvidia.addEventListener('click', () => {
     saveNvidiaConfig();

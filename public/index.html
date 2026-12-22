@@ -336,13 +336,19 @@
 
     <div class="modal-body">
       <p class="modal-desc">
-        Enable RAG-grounded semantic fact-checking powered by <strong>NVIDIA NIM</strong> (<code>integrate.api.nvidia.com</code>).
-        Your key is stored only in your browser or passed via the <code>NVIDIA_API_KEY</code> environment variable.
+        Bring your own key for RAG-grounded fact-checking with <strong>NVIDIA NIM</strong> (<code>integrate.api.nvidia.com</code>).
+        Your key is kept strictly in <strong>your own browser</strong>—never stored on the server or shared with other visitors.
+        You can remove it anytime with one click.
       </p>
 
       <label class="toggle-row">
         <input id="nvEnabledToggle" type="checkbox" checked />
         <span>Use NVIDIA AI for every verification scan</span>
+      </label>
+
+      <label class="toggle-row">
+        <input id="nvSessionOnlyToggle" type="checkbox" />
+        <span>Session only (auto-remove key when this tab closes)</span>
       </label>
 
       <div class="field-group">
@@ -366,9 +372,12 @@
 
       <div id="nvTestResult" class="nv-test-result" hidden></div>
 
-      <div class="modal-actions">
-        <button id="btnTestNvidia" class="btn-ghost" type="button">Test Connection</button>
-        <button id="btnSaveNvidia" class="btn-primary" type="button">Save Settings</button>
+      <div class="modal-actions modal-actions-split">
+        <button id="btnRemoveNvidia" class="btn-danger-ghost" type="button" hidden>Remove Key</button>
+        <div class="modal-actions-right">
+          <button id="btnTestNvidia" class="btn-ghost" type="button">Test Connection</button>
+          <button id="btnSaveNvidia" class="btn-primary" type="button">Save Settings</button>
+        </div>
       </div>
     </div>
   </section>
