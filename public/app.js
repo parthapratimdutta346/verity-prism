@@ -74,6 +74,9 @@
     aiClaimsGrid: document.getElementById('aiClaimsGrid'),
     aiRedFlagsWrap: document.getElementById('aiRedFlagsWrap'),
     aiRedFlagsList: document.getElementById('aiRedFlagsList'),
+    ragPassagesWrap: document.getElementById('ragPassagesWrap'),
+    ragStatsBadge: document.getElementById('ragStatsBadge'),
+    ragPassagesList: document.getElementById('ragPassagesList'),
     nvidiaModalBackdrop: document.getElementById('nvidiaModalBackdrop'),
     nvidiaModal: document.getElementById('nvidiaModal'),
     btnCloseNvidia: document.getElementById('btnCloseNvidia'),
@@ -745,6 +748,26 @@
       el.aiRedFlagsList.innerHTML = flags.map((f) => `<li>${escapeHtml(f)}</li>`).join('');
     } else {
       el.aiRedFlagsWrap.hidden = true;
+    }
+
+    const rag = result.rag || {};
+    if (rag.used && Array.isArray(rag.topPassages) && rag.topPassages.length > 0) {
+      el.ragPassagesWrap.hidden = false;
+      el.ragStatsBadge.textContent = `${rag.chunksCreated} chunks → top ${rag.chunksRetrieved} • ${rag.articlesFetched} full article(s) • ${rag.latencyMs} ms`;
+      el.ragPassagesList.innerHTML = rag.topPassages
+        .map(
+          (p) => `
+          <div class="rag-card">
+            <div class="rag-card-top">
+              <span>[${escapeHtml(p.id)}] ${escapeHtml(p.source)}${p.fromFullArticle ? ' • FULL' : ' • SNIPPET'}</span>
+              <span class="rag-sim">COS ${escapeHtml(String(p.cosine))} (${p.similarityPct}%)</span>
+            </div>
+            <p class="rag-text">${escapeHtml(p.text)}</p>
+          </div>`
+        )
+        .join('');
+    } else {
+      el.ragPassagesWrap.hidden = true;
     }
   }
 

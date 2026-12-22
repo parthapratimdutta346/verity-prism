@@ -253,8 +253,8 @@
       <article id="aiReasoningPanel" class="panel ai-panel" hidden>
         <div class="panel-header">
           <div>
-            <span class="mono-label">NVIDIA NIM — EVIDENCE-GROUNDED CLAIM VERIFICATION</span>
-            <span id="aiModelMeta" class="panel-sub">Grounded strictly in retrieved live cloud evidence</span>
+            <span class="mono-label">NVIDIA NIM — VECTOR RAG CLAIM-BY-CLAIM VERIFICATION</span>
+            <span id="aiModelMeta" class="panel-sub">Grounded in retrieved live cloud evidence &amp; vector-ranked passages</span>
           </div>
           <span id="aiLatencyBadge" class="xray-badge"></span>
         </div>
@@ -264,6 +264,14 @@
         <div id="aiRedFlagsWrap" class="ai-redflags" hidden>
           <span class="mono-label">AI-DETECTED SPIN &amp; RED FLAGS</span>
           <ul id="aiRedFlagsList" class="ai-redflags-list"></ul>
+        </div>
+
+        <div id="ragPassagesWrap" class="ai-redflags" hidden>
+          <div class="rag-head">
+            <span class="mono-label">TOP VECTOR-RETRIEVED RAG PASSAGES (COSINE SIMILARITY)</span>
+            <span id="ragStatsBadge" class="xray-badge"></span>
+          </div>
+          <div id="ragPassagesList" class="rag-passages-grid"></div>
         </div>
       </article>
 
@@ -336,7 +344,8 @@
 
     <div class="modal-body">
       <p class="modal-desc">
-        Bring your own key for live-evidence-grounded fact-checking with <strong>NVIDIA NIM</strong> (<code>integrate.api.nvidia.com</code>).
+        Bring your own key for <strong>real Vector-Embedding RAG</strong> fact-checking with <strong>NVIDIA NIM</strong> (<code>integrate.api.nvidia.com</code>).
+        Articles are chunked, embedded with <code>nvidia/llama-3.2-nv-embedqa-1b-v1</code>, cosine-ranked, and verified by your selected LLM.
         Your key is kept strictly in <strong>your own browser</strong>—never stored on the server or shared with other visitors.
         You can remove it anytime with one click.
       </p>

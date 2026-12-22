@@ -732,7 +732,206 @@ function getVerdict(score) {
 }
 
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_EMBED_ENDPOINT = 'https://integrate.api.nvidia.com/v1/embeddings';
 const DEFAULT_NVIDIA_MODEL = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const DEFAULT_EMBED_MODEL = process.env.NVIDIA_EMBED_MODEL || 'nvidia/llama-3.2-nv-embedqa-1b-v1';
+
+// --- True Vector-Embedding RAG Pipeline (Zero External Dependencies) ---
+function extractReadableText(html = '') {
+  return decodeHtml(
+    String(html)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<nav[\s\S]*?<\/nav>/gi, ' ')
+      .replace(/<header[\s\S]*?<\/header>/gi, ' ')
+      .replace(/<footer[\s\S]*?<\/footer>/gi, ' ')
+      .replace(/<aside[\s\S]*?<\/aside>/gi, ' ')
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 4500);
+}
+
+function chunkText(text = '', chunkSize = 420, overlap = 60, maxChunks = 3) {
+  const clean = String(text || '').trim();
+  if (clean.length < 40) return [];
+  const chunks = [];
+  let start = 0;
+  while (start < clean.length && chunks.length < maxChunks) {
+    let end = Math.min(clean.length, start + chunkSize);
+    if (end < clean.length) {
+      const lastSpace = clean.lastIndexOf(' ', end);
+      if (lastSpace > start + 120) end = lastSpace;
+    }
+    const piece = clean.slice(start, end).trim();
+    if (piece.length >= 40) chunks.push(piece);
+    if (end >= clean.length) break;
+    start = Math.max(start + 1, end - overlap);
+  }
+  return chunks;
+}
+
+function cosineSimilarity(a = [], b = []) {
+  if (!a.length || a.length !== b.length) return 0;
+  let dot = 0;
+  let magA = 0;
+  let magB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    magA += a[i] * a[i];
+    magB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(magA) * Math.sqrt(magB);
+  return denom === 0 ? 0 : dot / denom;
+}
+
+async function embedTextsWithNvidia({ texts, inputType = 'passage', apiKey, model = DEFAULT_EMBED_MODEL }) {
+  if (!texts.length) return [];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 14000);
+  try {
+    const res = await fetch(NVIDIA_EMBED_ENDPOINT, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        input: texts,
+        model,
+        input_type: inputType,
+        encoding_format: 'float',
+        truncate: 'END',
+      }),
+    });
+    const raw = await res.text();
+    if (!res.ok) {
+      let msg = `Embeddings HTTP ${res.status}`;
+      try {
+        const j = JSON.parse(raw);
+        msg = j.detail || j.error?.message || j.title || msg;
+      } catch {
+        // Keep HTTP error
+      }
+      throw new Error(msg);
+    }
+    const data = JSON.parse(raw);
+    const items = Array.isArray(data?.data) ? data.data : [];
+    items.sort((x, y) => (x.index || 0) - (y.index || 0));
+    return items.map((it) => it.embedding || []);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runVectorRagPipeline({ claim, evidence, apiKey }) {
+  const started = Date.now();
+  const candidates = evidence
+    .filter((e) => /^https?:\/\//i.test(e.url) && !/wikipedia\.org/i.test(e.url))
+    .slice(0, 6);
+
+  // 1. Fetch full article body text in parallel (graceful fallback to RSS snippet)
+  let articlesFetched = 0;
+  const allChunks = [];
+
+  await Promise.all(
+    candidates.map(async (ev) => {
+      let bodyText = '';
+      try {
+        const html = await fetchText(ev.url, 3500, {}, 0);
+        bodyText = extractReadableText(html);
+        if (bodyText.length >= 220) articlesFetched += 1;
+      } catch {
+        bodyText = '';
+      }
+      const sourceText = bodyText.length >= 220 ? bodyText : `${ev.title}. ${ev.snippet}`;
+      const pieces = chunkText(sourceText, 420, 60, bodyText.length >= 220 ? 3 : 1);
+      for (const text of pieces) {
+        allChunks.push({
+          id: ev.id,
+          source: ev.source,
+          title: ev.title,
+          fromFullArticle: bodyText.length >= 220,
+          text,
+        });
+      }
+    })
+  );
+
+  // Also add snippet chunks for any remaining top evidence items (up to 20 total chunks)
+  for (const ev of evidence.slice(0, 12)) {
+    if (allChunks.length >= 20) break;
+    if (candidates.some((c) => c.id === ev.id)) continue;
+    allChunks.push({
+      id: ev.id,
+      source: ev.source,
+      title: ev.title,
+      fromFullArticle: false,
+      text: `${ev.title}. ${ev.snippet}`.slice(0, 420),
+    });
+  }
+
+  if (allChunks.length === 0) {
+    return {
+      used: false,
+      embedModel: DEFAULT_EMBED_MODEL,
+      articlesFetched: 0,
+      chunksCreated: 0,
+      chunksRetrieved: 0,
+      latencyMs: Date.now() - started,
+      topPassages: [],
+      error: 'No passages available to embed',
+    };
+  }
+
+  // 2. Embed claim (query) + all chunks (passages) with NVIDIA NIM Embeddings
+  const [queryVecArr, passageVecs] = await Promise.all([
+    embedTextsWithNvidia({ texts: [claim.slice(0, 1000)], inputType: 'query', apiKey }),
+    embedTextsWithNvidia({ texts: allChunks.map((c) => c.text), inputType: 'passage', apiKey }),
+  ]);
+
+  const queryVec = queryVecArr[0] || [];
+  if (!queryVec.length || passageVecs.length !== allChunks.length) {
+    throw new Error('Embedding response mismatch');
+  }
+
+  // 3. In-memory cosine similarity vector search
+  const scored = allChunks.map((chunk, idx) => {
+    const sim = cosineSimilarity(queryVec, passageVecs[idx]);
+    // Map cosine similarity (typically 0.1–0.85 for embedqa) to readable 0–100 score
+    const similarityPct = clamp(Math.round(sim * 100), 0, 100);
+    return { ...chunk, cosine: Number(sim.toFixed(4)), similarityPct };
+  });
+
+  scored.sort((a, b) => b.cosine - a.cosine);
+  const topPassages = scored.slice(0, 6);
+
+  // Boost/sync evidence semantic relevance from the best matching chunk vector score
+  const bestByEv = new Map();
+  for (const ch of scored) {
+    const prev = bestByEv.get(ch.id);
+    if (!prev || ch.similarityPct > prev) bestByEv.set(ch.id, ch.similarityPct);
+  }
+  for (const ev of evidence) {
+    if (bestByEv.has(ev.id)) {
+      ev.vectorSimilarity = bestByEv.get(ev.id);
+    }
+  }
+
+  return {
+    used: true,
+    embedModel: DEFAULT_EMBED_MODEL,
+    articlesFetched,
+    chunksCreated: allChunks.length,
+    chunksRetrieved: topPassages.length,
+    latencyMs: Date.now() - started,
+    topPassages,
+    error: null,
+  };
+}
 
 function extractJsonObject(raw = '') {
   const cleaned = String(raw)
@@ -759,7 +958,7 @@ function getVerdictByKey(key, fallbackScore) {
   return map[key] || getVerdict(fallbackScore);
 }
 
-async function verifyWithNvidiaNim({ claim, evidence, linguistics, apiKey, model }) {
+async function verifyWithNvidiaNim({ claim, evidence, ragPassages = [], linguistics, apiKey, model }) {
   const started = Date.now();
   const targetModel = String(model || DEFAULT_NVIDIA_MODEL).trim();
   const topEvidence = evidence.slice(0, 14);
@@ -771,6 +970,16 @@ async function verifyWithNvidiaNim({ claim, evidence, linguistics, apiKey, model
         )
         .join('\n\n')
     : 'NO LIVE EVIDENCE RETRIEVED FROM CLOUD CHANNELS.';
+
+  const ragBlock = ragPassages.length
+    ? `\n\nTOP VECTOR-RETRIEVED PASSAGES (COSINE SIMILARITY RANKED):\n` +
+      ragPassages
+        .map(
+          (p, idx) =>
+            `[RAG-${idx + 1} -> ${p.id}] (${p.source}, cosine=${p.cosine}, fullArticle=${p.fromFullArticle})\n${p.text}`
+        )
+        .join('\n\n')
+    : '';
 
   const systemPrompt = `You are Verity Prism, a strict forensic fact-checking AI.
 Analyze the user's news claim using ONLY the provided live cloud evidence plus linguistic integrity signals.
@@ -799,7 +1008,7 @@ Respond with ONLY a valid JSON object matching this exact schema:
   ]
 }`;
 
-  const userPrompt = `CLAIM TO VERIFY:\n"""${claim.slice(0, 1500)}"""\n\nLOCAL LINGUISTIC SIGNALS:\nintegrity=${linguistics.linguisticIntegrity}/100, flags=${linguistics.flagsCount}, caps=${linguistics.capsRatio}%, exclamations=${linguistics.exclamations}\n\nLIVE CLOUD EVIDENCE:\n${evidenceBlock}`;
+  const userPrompt = `CLAIM TO VERIFY:\n"""${claim.slice(0, 1500)}"""\n\nLOCAL LINGUISTIC SIGNALS:\nintegrity=${linguistics.linguisticIntegrity}/100, flags=${linguistics.flagsCount}, caps=${linguistics.capsRatio}%, exclamations=${linguistics.exclamations}\n\nLIVE CLOUD EVIDENCE:\n${evidenceBlock}${ragBlock}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 28000);
@@ -1013,6 +1222,16 @@ async function handleVerify(req, res) {
   const nvidiaModel = String(nvidiaConfig.model || DEFAULT_NVIDIA_MODEL).trim();
 
   let aiAnalysis = null;
+  let ragResult = {
+    used: false,
+    embedModel: DEFAULT_EMBED_MODEL,
+    articlesFetched: 0,
+    chunksCreated: 0,
+    chunksRetrieved: 0,
+    latencyMs: 0,
+    topPassages: [],
+    error: nvidiaEnabled && !nvidiaApiKey ? 'No NVIDIA API key configured' : null,
+  };
   let verificationEngine = {
     mode: 'heuristic',
     label: 'Heuristic Engine',
@@ -1023,10 +1242,23 @@ async function handleVerify(req, res) {
   };
 
   if (nvidiaEnabled && nvidiaApiKey) {
+    // Step 1: True Vector-Embedding RAG (fetch article bodies -> chunk -> embed -> cosine rank)
+    try {
+      ragResult = await runVectorRagPipeline({
+        claim: analysisText,
+        evidence,
+        apiKey: nvidiaApiKey,
+      });
+    } catch (err) {
+      ragResult.error = err.name === 'AbortError' ? 'Embedding request timed out' : err.message;
+    }
+
+    // Step 2: Grounded LLM verification using evidence + top vector-retrieved passages
     try {
       const llm = await verifyWithNvidiaNim({
         claim: analysisText,
         evidence,
+        ragPassages: ragResult.topPassages || [],
         linguistics,
         apiKey: nvidiaApiKey,
         model: nvidiaModel,
@@ -1146,6 +1378,7 @@ async function handleVerify(req, res) {
     heuristicScore,
     verdict,
     verificationEngine,
+    rag: ragResult,
     aiAnalysis: aiAnalysis
       ? {
           claimChecks: Array.isArray(aiAnalysis.claimChecks) ? aiAnalysis.claimChecks : [],
